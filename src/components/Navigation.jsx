@@ -1,4 +1,6 @@
-export default function Navigation({ user, onNavigate, onLogout }) {
+import NotificationBell from './NotificationBell'
+
+export default function Navigation({ user, onNavigate, onLogout, notifications = [], onClearNotification, onShowNotificationDetail }) {
   const role = user?.role
 
   return (
@@ -14,12 +16,18 @@ export default function Navigation({ user, onNavigate, onLogout }) {
           <div className="nav-menu">
             <button onClick={() => onNavigate('dashboard')} className="nav-link">Dashboard</button>
             <button onClick={() => onNavigate('books')} className="nav-link">Browse</button>
-            <button onClick={() => onNavigate('appointments')} className="nav-link">Appointments</button>
             <button onClick={() => onNavigate('chatbot')} className="nav-link">Ask AI</button>
           </div>
         )}
 
         <div className="nav-user">
+          {role === 'student' && (
+            <NotificationBell 
+              notifications={notifications}
+              onClearNotification={onClearNotification}
+              onShowNotificationDetail={onShowNotificationDetail}
+            />
+          )}
           <span className="user-name">{user?.name || 'Guest'}</span>
           <button onClick={onLogout} className="logout-btn">Logout</button>
         </div>

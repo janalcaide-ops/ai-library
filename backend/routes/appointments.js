@@ -33,7 +33,11 @@ router.get('/user/:userName', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   try {
-    const ok = await db.deleteAppointment(req.params.id)
+    // Query parameter to control whether to decrement reserved_copies
+    // When true (default): decrements reserved_copies (appointment is rejected/cancelled)
+    // When false: keeps reserved_copies same (appointment is being converted to borrow)
+    const decrementReserved = req.query.decrementReserved !== 'false'
+    const ok = await db.deleteAppointment(req.params.id, decrementReserved)
     if (!ok) return res.status(404).end()
     res.status(204).end()
   } catch (err) {

@@ -191,3 +191,5 @@ router.post('/create-librarian', verifyAdmin, async (req, res) => {
   }
 })
 
+module.exports = router
+

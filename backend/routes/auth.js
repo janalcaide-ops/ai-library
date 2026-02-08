@@ -1,10 +1,12 @@
 const express = require('express')
 const router = express.Router()
-const { auth, db } = require('../firebaseConfig')
+const { auth, db, checkFirebaseInitialized } = require('../firebaseConfig')
 
 // Sign up / Create account (Students only)
 router.post('/signup', async (req, res) => {
   try {
+    checkFirebaseInitialized()
+    
     const { email, password, name } = req.body
 
     if (!email || !password || !name) {
@@ -41,6 +43,9 @@ router.post('/signup', async (req, res) => {
   } catch (error) {
     console.error('Signup error:', error)
     
+    if (error.status === 503) {
+      return res.status(503).json({ error: error.message })
+    }
     if (error.code === 'auth/email-already-exists') {
       return res.status(400).json({ error: 'Email already in use' })
     }
@@ -58,6 +63,8 @@ router.post('/signup', async (req, res) => {
 // Login endpoint
 router.post('/login', async (req, res) => {
   try {
+    checkFirebaseInitialized()
+    
     const { email, password } = req.body
 
     if (!email || !password) {
@@ -88,6 +95,9 @@ router.post('/login', async (req, res) => {
   } catch (error) {
     console.error('Login error:', error)
     
+    if (error.status === 503) {
+      return res.status(503).json({ error: error.message })
+    }
     if (error.code === 'auth/user-not-found') {
       return res.status(401).json({ error: 'Invalid email or password' })
     }
@@ -104,6 +114,8 @@ router.post('/logout', (req, res) => {
 // Get current user (validate token)
 router.get('/me', async (req, res) => {
   try {
+    checkFirebaseInitialized()
+    
     const token = req.headers.authorization?.split(' ')[1]
     if (!token) return res.status(401).json({ error: 'Not authenticated' })
 
@@ -126,6 +138,11 @@ router.get('/me', async (req, res) => {
     })
   } catch (error) {
     console.error('Auth me error:', error)
+    
+    if (error.status === 503) {
+      return res.status(503).json({ error: error.message })
+    }
+    
     res.status(401).json({ error: 'Invalid or expired token' })
   }
 })

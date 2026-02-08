@@ -1,8 +1,12 @@
 export default function BookCard({ book, onReserve, onWishlist }) {
+  const available = Math.max(0, book.total_copies - (book.reserved_copies || 0))
+
   return (
     <div className="book-card">
       <div className="book-cover">
-        {book.coverUrl ? (
+        {book.image ? (
+          <img src={book.image} alt={book.title} />
+        ) : book.coverUrl ? (
           <img src={book.coverUrl} alt={book.title} />
         ) : (
           <div className="cover-placeholder" style={{ background: `hsl(${Math.random()*360}, 70%, 50%)` }}>
@@ -13,24 +17,20 @@ export default function BookCard({ book, onReserve, onWishlist }) {
       <div className="book-info">
         <h3>{book.title}</h3>
         <p className="author">{book.author}</p>
-        <p className="category">{book.category || 'General'}</p>
-        <div className="book-meta">
-          <span className="rating">★ {book.rating || '8.5'}/10</span>
-          <span className={`availability ${book.available > 0 ? 'available' : 'unavailable'}`}>
-            {book.available > 0 ? `${book.available} available` : 'Reserved'}
-          </span>
-        </div>
+        <p className="category">{book.department || book.category || 'Uncategorized'}</p>
         <div className="book-actions">
           <button 
-            onClick={() => onReserve(book.id)} 
-            disabled={book.available <= 0} 
+            onClick={() => onReserve && onReserve(book.id)}
             className="btn-reserve"
+            disabled={available === 0}
+            aria-disabled={available === 0}
+            title={available === 0 ? 'No copies available' : 'Reserve this book'}
           >
-            {book.available > 0 ? 'Reserve' : 'Unavailable'}
+            {available === 0 ? 'Unavailable' : 'Reserve'}
           </button>
           {onWishlist && (
-            <button onClick={() => onWishlist(book.id)} className="btn-secondary">
-              Add to Wishlist
+            <button onClick={() => onWishlist(book.id)} className="btn-wishlist">
+              ❤ Wishlist
             </button>
           )}
         </div>

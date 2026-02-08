@@ -1,29 +1,56 @@
 import { useState, useEffect } from 'react'
 import BookCard from './BookCard'
+import ReservationModal from './ReservationModal'
+import WishlistConfirmModal from './WishlistConfirmModal'
+import WishlistSuccessModal from './WishlistSuccessModal'
 
 export default function SearchBooks() {
   const [books, setBooks] = useState([])
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
-  const [sortBy, setSortBy] = useState('popular')
+  const [sortBy, setSortBy] = useState('recent')
   const [filtered, setFiltered] = useState([])
+  const [showReservationModal, setShowReservationModal] = useState(false)
+  const [selectedBook, setSelectedBook] = useState(null)
+  const [showWishlistConfirmModal, setShowWishlistConfirmModal] = useState(false)
+  const [showWishlistSuccessModal, setShowWishlistSuccessModal] = useState(false)
+  const [wishlistBook, setWishlistBook] = useState(null)
+
+  // Get unique departments from books
+  const getUniqueDepartments = () => {
+    if (!books || books.length === 0) return []
+    const depts = new Set(books.map(b => b.department || 'Uncategorized').filter(Boolean))
+    return Array.from(depts).sort()
+  }
 
   useEffect(() => {
     // Load books from backend
+    fetchBooks()
+  }, [])
+
+  const fetchBooks = () => {
     fetch('/api/books')
       .then(r => r.json())
       .then(data => {
-        // Enrich with demo data
-        const enriched = data.map((b, i) => ({
-          ...b,
-          category: ['Fiction', 'Science', 'Technology', 'History', 'Self-Help'][i % 5],
-          rating: (7 + Math.random() * 2).toFixed(1),
-          available: Math.max(0, b.total_copies - (b.reserved_copies || 0))
-        }))
-        setBooks(enriched)
-        setFiltered(enriched)
+        setBooks(data)
+        setFiltered(data)
+        // If another view requested a book reservation, open it now
+        try {
+          const openId = localStorage.getItem('openReserveFor')
+          if (openId) {
+            const bookToOpen = data.find(b => String(b.id) === String(openId))
+            if (bookToOpen) {
+              setSelectedBook(bookToOpen)
+              setShowReservationModal(true)
+            }
+            localStorage.removeItem('openReserveFor')
+          }
+        } catch (e) {
+          console.error('Error handling openReserveFor flag', e)
+        }
       })
-  }, [])
+      .catch(err => console.error('Error loading books:', err))
+  }
 
   useEffect(() => {
     let result = books.filter(b => 
@@ -32,13 +59,13 @@ export default function SearchBooks() {
     )
 
     if (filter !== 'all') {
-      result = result.filter(b => b.category === filter)
+      result = result.filter(b => (b.department || 'Uncategorized') === filter)
     }
 
-    if (sortBy === 'available') {
-      result.sort((a, b) => b.available - a.available)
-    } else if (sortBy === 'popular') {
-      result.sort((a, b) => parseFloat(b.rating) - parseFloat(a.rating))
+    if (sortBy === 'recent') {
+      result.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+    } else if (sortBy === 'title') {
+      result.sort((a, b) => a.title.localeCompare(b.title))
     }
 
     setFiltered(result)
@@ -46,39 +73,53 @@ export default function SearchBooks() {
 
   const user = JSON.parse(localStorage.getItem('user') || '{}')
 
-  const handleReserve = (bookId) => {
-    if (!user.name) {
-      alert('Please login to reserve books')
-      return
-    }
-    const daysFromNow = 30
-    const dueDate = new Date()
-    dueDate.setDate(dueDate.getDate() + daysFromNow)
-    
-    fetch(`/api/books/${bookId}/borrow`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userName: user.name, due_date: dueDate.toISOString().split('T')[0] })
-    })
-      .then(r => r.json())
-      .then(data => alert(`Book reserved! Due on ${dueDate.toLocaleDateString()}`))
-      .catch(err => alert('Error reserving book: ' + err.message))
-  }
-
   const handleWishlist = (bookId) => {
     if (!user.name) {
       alert('Please login to add to wishlist')
       return
     }
     
-    fetch(`/api/books/${bookId}/wishlist/add`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userName: user.name })
-    })
-      .then(r => r.json())
-      .then(data => alert('Added to your wishlist!'))
-      .catch(err => alert('Error adding to wishlist: ' + err.message))
+    const book = books.find(b => b.id === bookId)
+    if (!book) return
+    
+    setWishlistBook(book)
+    setShowWishlistConfirmModal(true)
+  }
+
+  const handleWishlistConfirmed = () => {
+    setShowWishlistConfirmModal(false)
+    setShowWishlistSuccessModal(true)
+  }
+
+  const handleReserve = async (bookId) => {
+    const book = books.find(b => b.id === bookId)
+    if (!book) return
+    const user = JSON.parse(localStorage.getItem('user') || '{}')
+    if (!user.name) {
+      alert('Please login to reserve a book')
+      return
+    }
+    
+    try {
+      // Refresh this book's data to get current availability before opening modal
+      const response = await fetch(`/api/books/${bookId}`)
+      if (response.ok) {
+        const freshBook = await response.json()
+        setSelectedBook(freshBook)
+      } else {
+        setSelectedBook(book)
+      }
+    } catch (err) {
+      console.error('Error fetching book details:', err)
+      setSelectedBook(book)
+    }
+    
+    setShowReservationModal(true)
+  }
+
+  const handleReservationCreated = (reservation) => {
+    // Refresh books so availability/reserved counts update
+    fetchBooks()
   }
 
   return (
@@ -97,16 +138,14 @@ export default function SearchBooks() {
           className="search-input"
         />
         <select value={filter} onChange={(e) => setFilter(e.target.value)} className="filter-select">
-          <option value="all">All Categories</option>
-          <option value="Fiction">Fiction</option>
-          <option value="Science">Science</option>
-          <option value="Technology">Technology</option>
-          <option value="History">History</option>
+          <option value="all">All Departments</option>
+          {getUniqueDepartments().map(dept => (
+            <option key={dept} value={dept}>{dept}</option>
+          ))}
         </select>
         <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="filter-select">
-          <option value="popular">Most Popular</option>
-          <option value="available">Most Available</option>
           <option value="recent">Recently Added</option>
+          <option value="title">Title (A-Z)</option>
         </select>
       </div>
 
@@ -116,14 +155,36 @@ export default function SearchBooks() {
             <BookCard 
               key={book.id} 
               book={book} 
-              onReserve={handleReserve}
               onWishlist={handleWishlist}
+              onReserve={handleReserve}
             />
           ))
         ) : (
           <p className="no-results">No books found. Try a different search!</p>
         )}
       </div>
+
+      <ReservationModal
+        isOpen={showReservationModal}
+        onClose={() => { setShowReservationModal(false); setSelectedBook(null) }}
+        book={selectedBook}
+        userName={user.name}
+        onReservationCreated={handleReservationCreated}
+      />
+
+      <WishlistConfirmModal
+        isOpen={showWishlistConfirmModal}
+        onClose={() => { setShowWishlistConfirmModal(false); setWishlistBook(null) }}
+        book={wishlistBook}
+        userName={user.name}
+        onConfirm={handleWishlistConfirmed}
+      />
+
+      <WishlistSuccessModal
+        isOpen={showWishlistSuccessModal}
+        onClose={() => { setShowWishlistSuccessModal(false); setWishlistBook(null) }}
+        bookTitle={wishlistBook?.title}
+      />
     </div>
   )
 }

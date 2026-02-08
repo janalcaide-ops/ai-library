@@ -4,5 +4,5 @@
 
 /* Custom base styles to preserve original look */
 :root { --app-bg: #f8fafc }
-body { @apply bg-slate-50 text-slate-900 min-h-screen }
+body { @apply min-h-screen }
 

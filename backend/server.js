@@ -14,6 +14,8 @@ app.use('/api/auth', require('./routes/auth'))
 app.use('/api/books', require('./routes/books'))
 app.use('/api/appointments', require('./routes/appointments'))
 app.use('/api/chat', require('./routes/chat'))
+app.use('/api/student-chat', require('./routes/student-chat'))
+app.use('/api/librarian-chat', require('./routes/librarian-chat'))
 app.use('/api/scrape', require('./routes/scrape'))
 app.use('/api/admin', require('./routes/admin'))
 
